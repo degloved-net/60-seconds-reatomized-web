@@ -5,6 +5,7 @@
 #define MAX_EVENTS 2000
 #define BLOCK 1024
 #define RATE 48000
+#define SPARE 1000
 
 typedef struct { float x, y, z; } Vector;
 typedef struct { Vector position, velocity, forward, up; } Attributes;
@@ -30,6 +31,16 @@ static int call(const char *name, int result)
 typedef int (*SetParameter)(void *, const char *, float, int);
 
 #define FMOD(name, ...) call(#name, find("FMOD_" #name)(__VA_ARGS__))
+
+static int clock_of(void *studio)
+{
+	void *core, *master;
+	unsigned long long clock;
+	FMOD(Studio_System_GetCoreSystem, studio, &core);
+	FMOD(System_GetMasterChannelGroup, core, &master);
+	FMOD(ChannelGroup_GetDSPClock, master, &clock, NULL);
+	return (int)clock;
+}
 
 static void *open_studio(int output, const char *file, int count, char **banks, void **loaded)
 {
@@ -68,7 +79,7 @@ static void render(const char *path, const char *file, int length, int takes, fl
 {
 	void *loaded[16], *studio = open_studio(5, file, count, banks, loaded), *event, *instance;
 	Attributes listener = {{0, 0, 0}, {0, 0, 0}, {0, 0, 1}, {0, 1, 0}}, source = listener;
-	int position = 0, started, state, spatial;
+	int started, state, spatial;
 	float near_by, far_away;
 	FMOD(Studio_System_SetListenerAttributes, studio, 0, &listener, NULL);
 	FMOD(Studio_System_GetEvent, studio, path, &event);
@@ -86,15 +97,15 @@ static void render(const char *path, const char *file, int length, int takes, fl
 		FMOD(Studio_EventInstance_Start, instance);
 		for (int i = 0; i < 2000; i++)
 		{
-			started = position++;
+			started = clock_of(studio);
 			FMOD(Studio_System_Update, studio);
 			FMOD(Studio_EventInstance_GetPlaybackState, instance, &state);
 			if (state != 3) break;
 			Sleep(1);
 		}
 		if (!take) print_bus(studio, instance, loaded[0]);
-		printf("\t%d", started * BLOCK);
-		for (int i = 1; i < length; i++, position++)
+		printf("\t%d", started);
+		for (int i = 1; i < length; i++)
 		{
 			FMOD(Studio_System_Update, studio);
 			if (streamed) Sleep(length < 300 ? 20 : 1);
@@ -129,7 +140,7 @@ int main(int count, char **args)
 			FMOD(Studio_EventDescription_GetParameterDescriptionCount, events[k], &parameters);
 			ambient[total] = parameters;
 			takes[total] = !oneshot || length > 20000 ? 1 : streamed[total] ? 3 : 8;
-			blocks[total] = (int)((oneshot ? length + 3000.0 : length * 2.0) / 1000 * RATE / BLOCK) + 1;
+			blocks[total] = (int)((oneshot ? length + 3000.0 : length * 2.0 + SPARE) / 1000 * RATE / BLOCK) + 1;
 			lengths[total] = length;
 			looped[total] = !oneshot;
 		}
