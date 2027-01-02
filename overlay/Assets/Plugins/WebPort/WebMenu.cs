@@ -17,7 +17,7 @@ public static class WebMenu
 		label.text = "GitHub";
 
 		RectTransform corner = (RectTransform)sign.transform.parent.parent;
-		AddLine(corner, label, "Web Port Version 0", 265f);
+		AddLine(corner, label, "Web Port Version 1", 265f);
 		TextMeshProUGUI author = AddLine(corner, label, "Port by Cirsius", 155f);
 		author.raycastTarget = true;
 		Button button = author.gameObject.AddComponent<Button>();
